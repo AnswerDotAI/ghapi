@@ -32,8 +32,7 @@ from datetime import datetime, timezone
 import os, shutil, tempfile, subprocess, fnmatch, html, io, zipfile
 import asyncio
 
-try: import tomllib
-except ModuleNotFoundError: import tomli as tomllib
+import tomllib
 
 # %% ../nbs/00_core.ipynb #ed04302a
 _all_ = ['APIError']
