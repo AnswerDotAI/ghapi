@@ -1,16 +1,16 @@
-# NB: this file is designed for an LLM reader, not a human. Add it to your LLM's context and ask it to explain.
 """GitHub REST (`GhApi`) and GraphQL (`GhGql`), plus local git via `fastgit` (`Git`). Read before working with GitHub issues, PRs, CI, releases, branches, or gists, or any repo-local git operations.
 
+- REST (`GhApi`): 100% of GitHub's REST API, dynamically generated 1:1 from GitHub's OpenAPI spec
 - GraphQL (`GhGql`) over REST (`GhApi`): nested reads that would take many REST calls
 - credentials from env; never print tokens, auth headers
 - prefer async clients    /under `sync=True`, convenience methods stay async
 
-# Finding the right call
+### Finding the right call
 
 - `doc(GhApi)`: convenience methods; bound docs (`doc(api.read_issue)`) cover what endpoint summaries can't: general vs inline review comments, legacy statuses vs check runs
 - endpoints: call the op object, never `type(op).__call__`
 
-# Workflows
+### Workflows
 
 - review: `api.read_issue`, `read_pr`, `pr_file_diff`
 - repo as model context: `toolslm.xml.repo2ctx`, not per-file contents; metadata endpoints when contents aren't needed
@@ -21,19 +21,19 @@
 - comments: whole PR: Issues API; inline review: Pulls API (`xdir(api.pulls, 'review_comment')`)
 - `api.limit_rem`: rate limit; `api.recv_hdrs`: response headers
 
-# GraphQL
+### GraphQL
 
 - discover from client, fragment (`gql.repo('owner/name')`) or schema type; fragment's doc before args, fields
 - `gql.batch`: independent queries; `gql.paged`: long connections
 
-# Local git
+### Local git
 
 - `Git` (fastgit): subcommand = method, `_` for `-` (`git.cherry_pick(sha)`); keyword = flag; `__`: paths after `--` (`git.diff(stat=True, __='src')` → `git diff --stat -- src`)
 - external diff tool shortens or changes output: `no_ext_diff=True`
 - errors return as output by default: check each result
 - keep unrelated work; external contributions: own branch or worktree, fork vs upstream confirmed before publishing; never discard uncommitted work as cleanup
 
-# Writes
+### Writes
 
 - docs don't authorise them; confirm scope before posting, permission changes, deleting, publishing
 - sandbox: git restricted; GitHub REST GET, HEAD only; GraphQL: no mutations, subscriptions
@@ -51,7 +51,6 @@ class ReadOnlyGhPolicy(AllowPolicy):
         if endp not in obj.base_url:               raise PermissionError(f"Endpoint '{endp}' is allowed not '{obj.base_url}'")
         if obj.verb.upper() not in ('GET','HEAD'): raise PermissionError(f"Only GET and HEAD are allowed for '{endp}'")
 
-allow({OpFunc: [('__call__', ReadOnlyGhPolicy())]})
 class GitPolicy(AllowPolicy):
     "Allow only safecmd-default git subcommands"
     cmds = {'blame','branch','cat-file','config','describe','diff','log','ls-files','ls-tree','merge-base',
