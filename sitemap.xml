@@ -1,0 +1,43 @@
+<?xml version='1.0' encoding='utf-8'?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>https://ghapi.fast.ai/page.html</loc>
+    <lastmod>2026-11-29T18:57:27.336Z</lastmod>
+  </url>
+  <url>
+    <loc>https://ghapi.fast.ai/actions.html</loc>
+    <lastmod>2026-11-29T18:57:27.416Z</lastmod>
+  </url>
+  <url>
+    <loc>https://ghapi.fast.ai/event.html</loc>
+    <lastmod>2026-11-29T18:57:28.192Z</lastmod>
+  </url>
+<url>
+    <loc>https://ghapi.fast.ai/index.html</loc>
+    <lastmod>2026-11-29T18:57:29.050Z</lastmod>
+  </url>
+  <url>
+    <loc>https://ghapi.fast.ai/graphql.html</loc>
+    <lastmod>2026-11-29T18:57:28.351Z</lastmod>
+  </url>
+  <url>
+    <loc>https://ghapi.fast.ai/core.html</loc>
+    <lastmod>2026-11-29T18:57:28.076Z</lastmod>
+  </url>
+<url>
+    <loc>https://ghapi.fast.ai/build_lib.html</loc>
+    <lastmod>2026-11-29T18:57:29.032Z</lastmod>
+  </url>
+  <url>
+    <loc>https://ghapi.fast.ai/auth.html</loc>
+    <lastmod>2026-11-29T18:57:27.211Z</lastmod>
+  </url>
+<url>
+    <loc>https://ghapi.fast.ai/fullapi.html</loc>
+    <lastmod>2026-11-29T18:57:28.849Z</lastmod>
+  </url>
+  <url>
+    <loc>https://ghapi.fast.ai/cli.html</loc>
+    <lastmod>2026-11-29T18:57:28.439Z</lastmod>
+  </url>
+</urlset>
