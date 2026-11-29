@@ -54,10 +54,4 @@ custom_sidebar = false
 skip_paths = ["_modidx.py", "gql_spec.py", "gh_spec.py"]
 
 [tool.docs]
-Docs = [
-  "00_core.ipynb",
-  "05_graphql.ipynb",
-  ["Blog Post", "https://github.blog/developer-skills/programming-languages-and-frameworks/learn-about-ghapi-a-new-third-party-python-client-for-the-github-api/", "Official GitHub blog announcement"],
-]
-Tutorials = "tutorials"
-API = "."
+pages = [".", ["Blog Post", "https://github.blog/developer-skills/programming-languages-and-frameworks/learn-about-ghapi-a-new-third-party-python-client-for-the-github-api/", "Official GitHub blog announcement"]]
