@@ -2,6 +2,14 @@
 
 <!-- do not remove -->
 
+## 2.1.6
+
+### New Features
+
+- Share `_LiveDefaults` instance across ops ([#245](https://github.com/AnswerDotAI/ghapi/issues/245))
+- Require Python 3.11, migrate docs to [tool.docs], and clean up skill exports ([#244](https://github.com/AnswerDotAI/ghapi/pull/244)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 2.1.5
 
 ### New Features
