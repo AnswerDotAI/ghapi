@@ -183,9 +183,9 @@ docs = { 'Docs': [ 'ghapi.core',
             'ghapi.event',
             'ghapi.graphql',
             'ghapi.cli',
-            ('Full GitHub API reference', 'fullapi.html.md', 'All operations available through the GitHub API'),
+            ('Full GitHub API reference', 'fullapi.md', 'All operations available through the GitHub API'),
             'ghapi.build_lib',
             ( 'Blog Post',
               'https://github.blog/developer-skills/programming-languages-and-frameworks/learn-about-ghapi-a-new-third-party-python-client-for-the-github-api/',
               'Official GitHub blog announcement')],
-  'Tutorials': [('Getting started with GitHub Actions', 'tutorials/tutorial_actions.html.md', '')]}
+  'Tutorials': [('Getting started with GitHub Actions', 'tutorials/tutorial_actions.md', '')]}
