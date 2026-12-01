@@ -11,12 +11,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
-    - uses: actions/setup-python@v7
+    - uses: AnswerDotAI/workflows/setup-uv@master
       with: {python-version: '3.12'}
     - name: Run script
       env:
         CONTEXT_GITHUB: ${{ toJson(github) }}
         CONTEXT_SECRETS: ${{ toJson(secrets) }}
       run: |
-        pip install -Uq tweetrel
+        uv pip install --system -Uq tweetrel
         python .github/scripts/build-tweet.py

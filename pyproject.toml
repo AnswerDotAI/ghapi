@@ -18,14 +18,13 @@ dependencies = ['fastcore>=2.2.23', 'fastspec>=0.2.12', 'fasttransport>=0.0.2']
 Repository = "https://github.com/fastai/ghapi"
 Documentation = "https://ghapi.fast.ai/"
 
-[project.entry-points.nbdev]
-ghapi = "ghapi._modidx:d"
-
 [project.entry-points.pyskills]
 ghapi = "ghapi.skill"
 
+[project.entry-points.fastship]
+ghapi = "ghapi._modidx:d"
 [project.optional-dependencies]
-dev = ['fastgit', 'matplotlib', 'nbclassic', 'nbdev>=3.3.32', 'pyyaml', 'pyskills>=0.0.30', 'pycachy>=0.0.21']
+dev = ['fastgit', 'matplotlib', 'nbclassic', 'fastship', 'pyyaml', 'pyskills>=0.0.30', 'pycachy>=0.0.21']
 
 
 [project.scripts]
@@ -41,17 +40,27 @@ version = {attr = "ghapi.__version__"}
 [tool.setuptools.packages.find]
 include = ["ghapi"]
 
-[tool.nbdev]
-to_meta = ["export"]
-allowed_metadata_keys = ['solveit']
-allowed_cell_metadata_keys = ['solveit_ai']
-nbs_path = 'nbs'
-recursive = false
-jupyter_hooks = true
-custom_sidebar = false
-
 [tool.chkstyle]
 skip_paths = ["_modidx.py", "gql_spec.py", "gh_spec.py"]
 
-[tool.docs]
-pages = [".", ["Blog Post", "https://github.blog/developer-skills/programming-languages-and-frameworks/learn-about-ghapi-a-new-third-party-python-client-for-the-github-api/", "Official GitHub blog announcement"]]
+[tool.fastship]
+to-meta = ["export"]
+allowed-metadata-keys = ['solveit']
+allowed-cell-metadata-keys = ['solveit_ai']
+recursive = false
+jupyter-hooks = true
+math = "dollars"
+title = "ghapi"
+site-url = "https://ghapi.fast.ai"
+description = "A python client for the GitHub API"
+open-graph = true
+twitter-card = true
+toc = true
+
+[[tool.fastship.tools]]
+icon = "github"
+href = "https://github.com/answerDotAI/ghapi"
+label = "GitHub"
+
+[tool.fastship.llms-extra]
+Docs = [["Blog Post", "https://github.blog/developer-skills/programming-languages-and-frameworks/learn-about-ghapi-a-new-third-party-python-client-for-the-github-api/", "Official GitHub blog announcement"]]
