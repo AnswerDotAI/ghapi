@@ -2,9 +2,9 @@
 
 ## How to get started
 
-Before anything else, please install the git hooks that run automatic scripts during each commit and merge to strip the notebooks of superfluous metadata (and avoid merge conflicts). After cloning the repository, run the following command inside it:
+Before committing notebook changes, run `ship-clean` to strip superfluous metadata (and see [Git-Friendly Jupyter](https://ship.fast.ai/tutorials/git_friendly_jupyter.html) to configure optional Git diff/merge drivers or Jupyter pre-save cleaning):
 ```
-nbdev_install_git_hooks
+ship-clean
 ```
 
 ## Did you find a bug?
