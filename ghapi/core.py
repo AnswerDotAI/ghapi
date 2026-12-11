@@ -542,9 +542,11 @@ class PullRow(AttrDict):
 # %% #21b48014
 class PullRows(GhRows):
     "Pull request rows, displayed with titles truncated to `maxlen`"
-    def __init__(self, items, maxlen=MAXLEN):
-        super().__init__(items)
+    @delegates(L.__init__)
+    def __init__(self, items=None, maxlen=MAXLEN, **kwargs):
+        super().__init__(items, **kwargs)
         self.maxlen = maxlen
+    def _new(self, items, *args, **kwargs): return super()._new(items, *args, maxlen=self.maxlen, **kwargs)
     def __repr__(self): return '\n'.join(o.line(self.maxlen) for o in self) or 'no PRs'
 
 @gh_patch
