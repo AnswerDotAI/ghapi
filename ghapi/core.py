@@ -6,13 +6,9 @@ Docs: https://ghapi.fast.ai/core.md"""
 
 # %% auto #0
 __all__ = ['GH_HOST', 'pspec', 'img_md_pat', 'EMPTY_TREE_SHA', 'MAXLEN', 'print_summary', 'GhTransport', 'GhSyncTransport',
-           'gh_patch', 'GhApi', 'call_gh', 'date2gh', 'gh2date', 'GhRows', 'create_release', 'delete_release',
-           'list_tags', 'list_branches', 'create_branch_empty', 'delete_tag', 'delete_branch', 'get_branch',
-           'commit_tree', 'list_files', 'get_content', 'create_or_update_file', 'create_file', 'delete_file',
-           'update_contents', 'enable_pages', 'read_issue', 'read_pr', 'pr_file_diff', 'PullRow', 'PullRows',
-           'list_prs', 'issue_template', 'issue_body', 'CheckRun', 'CommitStatus', 'check_status', 'pr_status',
-           'failed_step_log', 'dep_key', 'local_dep_graph', 'dep_closure', 'dep_order', 'dep_dependents', 'dep_graph',
-           'APIError']
+           'GhApi', 'call_gh', 'date2gh', 'gh2date', 'GhRows', 'read_pr', 'pr_file_diff', 'PullRow', 'PullRows',
+           'issue_body', 'CheckRun', 'CommitStatus', 'dep_key', 'local_dep_graph', 'dep_closure', 'dep_order',
+           'dep_dependents', 'APIError']
 
 # %% #5b5cba7b
 from contextvars import ContextVar
@@ -100,20 +96,20 @@ class GhSyncTransport(SyncTransport, GhTransport):
 _gh_override = ContextVar('_gh_override', default={})
 
 class _LiveDefaults(dict):
-    "Endpoint defaults, superseded at call time by any active `gh_patch` override"
+    "Endpoint defaults, superseded at call time by any active `_with_repo` override"
     def items(self): return {**self, **_gh_override.get()}.items()
     def __contains__(self, k): return dict.__contains__(self, k) or k in _gh_override.get()
     def get(self, k, default=None): return _gh_override.get().get(k, dict.get(self, k, default))
 
-def gh_patch(fn):
-    "`patch` `fn` into `GhApi`, adding `owner`/`repo` params that override the client defaults for this call and its internal calls"
+def _with_repo(fn):
+    "Add per-call `owner`/`repo` params that override `GhApi` defaults for this call and its internal calls"
     async def _f(self, *args, owner=UNSET, repo=UNSET, **kwargs):
         over = {k:v for k,v in zip(('owner','repo'),(owner,repo)) if v is not UNSET}
         if not over: return await fn(self, *args, **kwargs)
         token = _gh_override.set({**_gh_override.get(), **over})
         try: return await fn(self, *args, **kwargs)
         finally: _gh_override.reset(token)
-    return patch(splice_sig(_f, fn, 'self'))
+    return splice_sig(_f, fn, 'self')
 
 # %% #83e8a9ce
 class GhApi(OpenAPIClient):
@@ -256,7 +252,8 @@ async def upload_file(self:GhApi, rel, fn):
     mime = mimetypes.guess_type(fn, False)[0] or 'application/octet-stream'
     return await self(url, 'POST', headers={'Content-Type':mime}, query = {'name':fn.name}, data=fn.read_bytes())
 
-@gh_patch
+@patch
+@_with_repo
 async def create_release(self:GhApi, tag_name, branch=None, name=None, body='',
     draft=False, prerelease=False, files=None, make_latest=UNSET, generate_release_notes=UNSET):
     "Wrapper for `GhApi.repos.create_release` which also uploads `files`; `branch` defaults to the repo's default branch"
@@ -267,20 +264,23 @@ async def create_release(self:GhApi, tag_name, branch=None, name=None, body='',
     return rel
 
 # %% #4b7a278c
-@gh_patch
+@patch
+@_with_repo
 async def delete_release(self:GhApi, release):
     "Delete a release and its associated tag"
     await self.repos.delete_release(release.id)
     await self.git.delete_ref(f'tags/{release.tag_name}')
 
 # %% #2be73ae0
-@gh_patch
+@patch
+@_with_repo
 async def list_tags(self:GhApi, prefix:str=''):
     "List all tags, optionally filtered to those starting with `prefix`"
     return await self.git.list_matching_refs(f'tags/{prefix}')
 
 # %% #303eeec6
-@gh_patch
+@patch
+@_with_repo
 async def list_branches(self:GhApi, prefix:str=''):
     "List all branches, optionally filtered to those starting with `prefix`"
     return await self.git.list_matching_refs(f'heads/{prefix}')
@@ -290,7 +290,8 @@ async def list_branches(self:GhApi, prefix:str=''):
 EMPTY_TREE_SHA = '4b825dc642cb6eb9a060e54bf8d69288fbee4904'
 
 # %% #ba6ab941
-@gh_patch
+@patch
+@_with_repo
 async def create_branch_empty(self:GhApi, branch):
     t = await self.git.create_tree(base_tree=EMPTY_TREE_SHA, tree = [dict(
         path='.dummy', content='ignore me', mode='100644', type='blob')])
@@ -298,25 +299,29 @@ async def create_branch_empty(self:GhApi, branch):
     return await self.git.create_ref(f'refs/heads/{branch}', c.sha)
 
 # %% #68b150fc
-@gh_patch
+@patch
+@_with_repo
 async def delete_tag(self:GhApi, tag:str):
     "Delete a tag"
     return await self.git.delete_ref(f'tags/{tag}')
 
 # %% #75c168a1
-@gh_patch
+@patch
+@_with_repo
 async def delete_branch(self:GhApi, branch:str):
     "Delete a branch"
     return await self.git.delete_ref(f'heads/{branch}')
 
 # %% #96053795
-@gh_patch
+@patch
+@_with_repo
 async def get_branch(self:GhApi, branch=None):
     branch = branch or (await self.repos.get()).default_branch
     return (await self.list_branches(branch))[0]
 
 # %% #9f70ac44
-@gh_patch
+@patch
+@_with_repo
 async def commit_tree(self:GhApi, branch, message, tree, base=None):
     "Commit `tree` entries to `branch`, creating it from `base` when needed"
     try:
@@ -334,20 +339,23 @@ async def commit_tree(self:GhApi, branch, message, tree, base=None):
     return commit
 
 # %% #93b24881
-@gh_patch
+@patch
+@_with_repo
 async def list_files(self:GhApi, branch=None):
     ref = await self.get_branch(branch)
     res = (await self.git.get_tree(ref.object.sha)).tree
     return {o.path:o for o in res}
 
 # %% #ffc347b2
-@gh_patch
+@patch
+@_with_repo
 async def get_content(self:GhApi, path):
     res = await self.repos.get_content(path)
     return base64.b64decode(res.content)
 
 # %% #9582ee1f
-@gh_patch
+@patch
+@_with_repo
 async def create_or_update_file(self:GhApi, path, message, committer, author, content=None, sha=None, branch=''):
     if not branch: branch = (await self.repos.get())['default_branch']
     if not isinstance(content,bytes): content = content.encode()
@@ -356,20 +364,23 @@ async def create_or_update_file(self:GhApi, path, message, committer, author, co
     return await self.repos.create_or_update_file_contents(path, message, content=content,
         branch=branch, committer=committer or {}, author=author or {}, **kwargs)
 
-@gh_patch
+@patch
+@_with_repo
 async def create_file(self:GhApi, path, message, committer, author, content=None, branch=None):
     if not branch: branch = (await self.repos.get())['default_branch']
     return await self.create_or_update_file(path, message, branch=branch, committer=committer, content=content, author=author)
 
 # %% #4e74c337
-@gh_patch
+@patch
+@_with_repo
 async def delete_file(self:GhApi, path, message, committer, author, sha=None, branch=None):
     if not branch: branch = (await self.repos.get())['default_branch']
     if sha is None: sha = (await self.list_files(branch))[path].sha
     return await self.repos.delete_file(path, message=message, sha=sha, branch=branch, committer=committer, author=author)
 
 # %% #93f6b559
-@gh_patch
+@patch
+@_with_repo
 async def update_contents(self:GhApi, path, message, committer, author, content, sha=None, branch=None):
     if not branch: branch = (await self.repos.get())['default_branch']
     if sha is None: sha = (await self.list_files(branch))[path].sha
@@ -411,7 +422,8 @@ async def get_repo_contents(self:GhApi, owner, repo, branch='main',
     return await parallel_async(self.get_file_content, paths, owner=owner, repo=repo, branch=branch, n_workers=n_workers)
 
 # %% #ac4ab4e0
-@gh_patch
+@patch
+@_with_repo
 async def enable_pages(self:GhApi, branch=None, path="/"):
     "Enable or update pages for a repo to point to a `branch` and `path`."
     if path not in ('/docs','/'): raise Exception("path not in ('/docs','/')")
@@ -434,7 +446,8 @@ class _IssueInfo(AttrDict):
         return '\n\n'.join(res)
     __repr__ = _repr_markdown_
 
-@gh_patch
+@patch
+@_with_repo
 async def read_issue(self:GhApi, issue_number:int):
     """Fetch an issue or PR as structured data with a compact display.
 
@@ -549,7 +562,8 @@ class PullRows(GhRows):
     def _new(self, items, *args, **kwargs): return super()._new(items, *args, maxlen=self.maxlen, **kwargs)
     def __repr__(self): return '\n'.join(o.line(self.maxlen) for o in self) or 'no PRs'
 
-@gh_patch
+@patch
+@_with_repo
 async def list_prs(
     self:GhApi,
     state='open', # 'open', 'closed', or 'all'
@@ -581,7 +595,8 @@ async def _load_tmpl(api, f, **kw):
     txt = (await api.get_content(f.path, **kw)).decode()
     return _parse_tmpl(f.name, txt)
 
-@gh_patch
+@patch
+@_with_repo
 async def issue_template(self:GhApi):
     "Parsed issue templates for the repo (or the owner's `.github` repo as fallback); pass one to `issue_body`"
     for repo,path in ((None,'.github/ISSUE_TEMPLATE'), ('.github','ISSUE_TEMPLATE'), ('.github','.github/ISSUE_TEMPLATE')):
@@ -632,7 +647,8 @@ class _CheckStatus(AttrDict):
         return '\n'.join([f'**{verdict}**', ''] + [f'- {r!r}' for r in runs+self.statuses])
     __repr__ = _repr_markdown_
 
-@gh_patch
+@patch
+@_with_repo
 async def check_status(self:GhApi, ref:str):
     """Combined commit status and check-run results for `ref` (a SHA, branch, or tag).
 
@@ -643,7 +659,8 @@ async def check_status(self:GhApi, ref:str):
     return _CheckStatus(dict(state=combined.state, statuses=GhRows(CommitStatus(o) for o in combined.statuses),
         check_runs=GhRows(CheckRun(o) for o in checks.check_runs)))
 
-@gh_patch
+@patch
+@_with_repo
 async def pr_status(self:GhApi, pull_number:int):
     "Combined status and check-run results for a PR's head commit"
     return await self.check_status((await self.pulls.get(pull_number)).head.sha)
@@ -672,7 +689,8 @@ def _fold_groups(lines, n=20):
     return res
 
 # %% #569864f5
-@gh_patch
+@patch
+@_with_repo
 async def failed_step_log(
     self:GhApi,
     job_id:int, # Workflow job id, which is also its check run id
@@ -755,7 +773,8 @@ def dep_dependents(graph, names=None):
     return dict(sorted(res.items(), key=lambda kv: -len(kv[1])))
 
 # %% #64709ee0
-@gh_patch
+@patch
+@_with_repo
 async def dep_graph(self:GhApi, *repos, graph=None):
     "Dependency graph for `repos` and their transitive same-owner deps, fetched from GitHub pyprojects; seed with `graph` to skip fetching known members"
     graph = dict(graph or {})

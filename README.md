@@ -202,11 +202,11 @@ await api.issues.update(issue.number, state='closed')
 The [GhApi details](https://ghapi.fast.ai/core.html) page covers helpers for common tasks:
 
 - [`paged`](https://ghapi.fast.ai/page.html#paged) and [`pages`](https://ghapi.fast.ai/page.html#pages) fetch results from paginated endpoints.
-- [`read_issue`](https://ghapi.fast.ai/core.html#read_issue) and [`read_pr`](https://ghapi.fast.ai/core.html#read_pr) collect issue or PR details, including comments, diffs and reviews as applicable.
-- [`dep_graph`](https://ghapi.fast.ai/core.html#dep_graph) and [`dep_order`](https://ghapi.fast.ai/core.html#dep_order) find repository dependencies and put repositories in dependency order.
+- [`GhApi.read_issue`](https://ghapi.fast.ai/core.html#ghapi.read_issue) and [`read_pr`](https://ghapi.fast.ai/core.html#read_pr) collect issue or PR details, including comments, diffs and reviews as applicable.
+- [`GhApi.dep_graph`](https://ghapi.fast.ai/core.html#ghapi.dep_graph) and [`dep_order`](https://ghapi.fast.ai/core.html#dep_order) find repository dependencies and put repositories in dependency order.
 - Other helpers manage gists, releases, branches and repository files.
 
-For CI, [`check_status`](https://ghapi.fast.ai/core.html#check_status) combines commit statuses and check runs. [`failed_step_log`](https://ghapi.fast.ai/core.html#failed_step_log) retrieves logs from a failed step. Here's the status of a branch:
+For CI, [`GhApi.check_status`](https://ghapi.fast.ai/core.html#ghapi.check_status) combines commit statuses and check runs. [`GhApi.failed_step_log`](https://ghapi.fast.ai/core.html#ghapi.failed_step_log) retrieves logs from a failed step. Here's the status of a branch:
 
 ```python
 api = GhApi(owner='AnswerDotAI', repo='ghapi', token=github_token)
