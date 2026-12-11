@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 2.1.7
+
+### New Features
+
+- Preserve maxlen in PullRows.`_new` and delegate PullRows.`__init__` to L ([#246](https://github.com/AnswerDotAI/ghapi/issues/246))
+
+
 ## 2.1.6
 
 ### New Features
