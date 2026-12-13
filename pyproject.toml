@@ -12,7 +12,7 @@ license = "Apache-2.0"
 authors = [{name = "Jeremy Howard", email = "info@fast.ai"}]
 keywords = ['github', 'api']
 classifiers = ["Natural Language :: English", "Intended Audience :: Developers", "Development Status :: 5 - Production/Stable", "Programming Language :: Python :: 3", "Programming Language :: Python :: 3 :: Only"]
-dependencies = ['fastcore>=2.2.23', 'fastspec>=0.2.12', 'fasttransport>=0.0.2']
+dependencies = ['fastcore>=2.2.23', 'fastspec>=0.2.14', 'fasttransport>=0.0.2']
 
 [project.urls]
 Repository = "https://github.com/fastai/ghapi"
@@ -24,7 +24,7 @@ ghapi = "ghapi.skill"
 [project.entry-points.fastship]
 ghapi = "ghapi._modidx:d"
 [project.optional-dependencies]
-dev = ['fastgit', 'matplotlib', 'nbclassic', 'fastship', 'pyyaml', 'pyskills>=0.0.30', 'pycachy>=0.0.21']
+dev = ['fastgit', 'matplotlib', 'nbclassic', 'fastship', 'pyyaml', 'pyskills>=0.0.47', 'pycachy>=0.0.21']
 
 
 [project.scripts]

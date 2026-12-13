@@ -155,7 +155,7 @@ class GhApi(OpenAPIClient):
     @property
     def recv_hdrs(self): return self.transport.recv_hdrs
 
-    def _repr_markdown_(self): return "\n".join(f"- [{o}]({_docroot + o.replace('_', '-')})" for o in sorted(self.groups))
+    def _group_list(self): return "\n".join(f"- [{o}]({_docroot + o.replace('_', '-')})" for o in sorted(self.groups))
 
 
 # %% #5ba617de
