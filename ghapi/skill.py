@@ -31,7 +31,7 @@
 - `Git` (fastgit): subcommand = method, `_` for `-` (`git.cherry_pick(sha)`); keyword = flag; `__`: paths after `--` (`git.diff(stat=True, __='src')` → `git diff --stat -- src`)
 - external diff tool shortens or changes output: `no_ext_diff=True`
 - errors return as output by default: check each result
-- keep unrelated work; external contributions: own branch or worktree, fork vs upstream confirmed before publishing; never discard uncommitted work as cleanup
+- never discard uncommitted work as cleanup; external contributions: own branch or worktree, fork vs upstream confirmed before publishing
 
 ### Writes
 
