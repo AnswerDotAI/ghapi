@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 2.1.9
+
+### New Features
+
+- Add GhApi.default_branch() to retrieve a repository's default branch ([#247](https://github.com/AnswerDotAI/ghapi/pull/247)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 2.1.8
 
 
