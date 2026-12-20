@@ -13,7 +13,7 @@
 ### Workflows
 
 - review: `api.read_issue`, `read_pr`, `pr_file_diff`
-- repo as model context: `toolslm.xml.repo2ctx`, not per-file contents; metadata endpoints when contents aren't needed
+- repo files: explore via `toolslm.skill` (`fetch_repo` with `open_doc`, `rg`, `nbrg`), not per-file REST; XML prompt for another model: `repo2ctx`; metadata endpoints when contents aren't needed
 - CI: whole `api.check_status` or `api.pr_status` report before picking failed jobs    /passing check beside failing one is evidence
 - failed job: `api.failed_step_log`, before logs expire
 - across repos: reads can run concurrently; rule out shared upstream failure before treating failures as independent

@@ -281,6 +281,12 @@ async def list_tags(self:GhApi, prefix:str=''):
 # %% #303eeec6
 @patch
 @_with_repo
+async def default_branch(self:GhApi):
+    "Return the name of the repository’s default branch."
+    return (await self.repos.get()).default_branch
+
+@patch
+@_with_repo
 async def list_branches(self:GhApi, prefix:str=''):
     "List all branches, optionally filtered to those starting with `prefix`"
     return await self.git.list_matching_refs(f'heads/{prefix}')
@@ -316,7 +322,7 @@ async def delete_branch(self:GhApi, branch:str):
 @patch
 @_with_repo
 async def get_branch(self:GhApi, branch=None):
-    branch = branch or (await self.repos.get()).default_branch
+    branch = branch or await self.default_branch()
     return (await self.list_branches(branch))[0]
 
 # %% #9f70ac44
@@ -329,7 +335,7 @@ async def commit_tree(self:GhApi, branch, message, tree, base=None):
         exists = True
     except APIError as e:
         if e.status_code != 404: raise
-        base = base or (await self.repos.get()).default_branch
+        base = base or await self.default_branch()
         ref,exists = await self.git.get_ref(f'heads/{base}'),False
     parent = await self.git.get_commit(ref.object.sha)
     new_tree = await self.git.create_tree(tree, parent.tree.sha)
@@ -357,7 +363,7 @@ async def get_content(self:GhApi, path):
 @patch
 @_with_repo
 async def create_or_update_file(self:GhApi, path, message, committer, author, content=None, sha=None, branch=''):
-    if not branch: branch = (await self.repos.get())['default_branch']
+    branch = branch or await self.default_branch()
     if not isinstance(content,bytes): content = content.encode()
     content = base64.b64encode(content).decode()
     kwargs = {'sha':sha} if sha else {}
@@ -367,14 +373,13 @@ async def create_or_update_file(self:GhApi, path, message, committer, author, co
 @patch
 @_with_repo
 async def create_file(self:GhApi, path, message, committer, author, content=None, branch=None):
-    if not branch: branch = (await self.repos.get())['default_branch']
     return await self.create_or_update_file(path, message, branch=branch, committer=committer, content=content, author=author)
 
 # %% #4e74c337
 @patch
 @_with_repo
 async def delete_file(self:GhApi, path, message, committer, author, sha=None, branch=None):
-    if not branch: branch = (await self.repos.get())['default_branch']
+    branch = branch or await self.default_branch()
     if sha is None: sha = (await self.list_files(branch))[path].sha
     return await self.repos.delete_file(path, message=message, sha=sha, branch=branch, committer=committer, author=author)
 
@@ -382,7 +387,7 @@ async def delete_file(self:GhApi, path, message, committer, author, sha=None, br
 @patch
 @_with_repo
 async def update_contents(self:GhApi, path, message, committer, author, content, sha=None, branch=None):
-    if not branch: branch = (await self.repos.get())['default_branch']
+    branch = branch or await self.default_branch()
     if sha is None: sha = (await self.list_files(branch))[path].sha
     return await self.create_or_update_file(path, message, committer=committer, author=author, content=content, sha=sha, branch=branch)
 
