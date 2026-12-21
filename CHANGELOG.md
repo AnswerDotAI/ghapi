@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 2.1.10
+
+### Bug Fixes
+
+- Fix dependency parsing and event selection ([#248](https://github.com/AnswerDotAI/ghapi/pull/248)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 2.1.9
 
 ### New Features
