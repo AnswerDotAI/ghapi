@@ -16,14 +16,14 @@ from contextvars import ContextVar
 from fastcore.all import *
 from fastcore.ansi import strip_ansi
 from fastspec.spec import SpecParser
-from fastspec.oapi import OpenAPIClient, OpFunc, SyncOpFunc
+from fastspec.oapi import OpenAPIClient
 from fasttransport.core import AsyncTransport, SyncTransport
 from .gh_spec import spec
 from fasttransport.errors import APIError
 
 import mimetypes,base64
 from collections import Counter
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 from datetime import datetime, timezone
 import os, shutil, tempfile, subprocess, fnmatch, html, io, zipfile
 import asyncio
@@ -138,13 +138,9 @@ class GhApi(OpenAPIClient):
         if owner: kwargs['owner'] = owner
         if repo:  kwargs['repo' ] = repo
         self.token,self.gh_host = token,gh_host or GH_HOST
-        tcls,fcls = (GhSyncTransport,SyncOpFunc) if sync else (GhTransport,OpFunc)
-        self.transport = tcls(debug=debug, limit_cb=limit_cb, timeout=timeout, base_headers=self.headers)
-        defs = _LiveDefaults(kwargs)
-        self.ops = [fcls(o, self.transport, self.gh_host, defaults=defs) for o in pspec.ops]
-        self.func_dict = {f'{o.path}:{o.verb.upper()}':o for o in self.ops}
-        self.groups = mk_groups(self.ops)
-        for k,v in self.groups.items(): setattr(self, k, v)
+        tcls = GhSyncTransport if sync else GhTransport
+        transport = tcls(debug=debug, limit_cb=limit_cb, timeout=timeout, base_headers=self.headers)
+        super().__init__(pspec, transport=transport, base_url=self.gh_host, defaults=_LiveDefaults(kwargs))
 
     @property
     def debug(self): return self.transport.debug
@@ -356,7 +352,7 @@ async def list_files(self:GhApi, branch=None):
 @patch
 @_with_repo
 async def get_content(self:GhApi, path):
-    res = await self.repos.get_content(path)
+    res = await self.repos.get_content(path=path)
     return base64.b64decode(res.content)
 
 # %% #9582ee1f
@@ -474,32 +470,31 @@ async def read_issue(self:GhApi, issue_number:int):
     return _IssueInfo(dict2obj(res))
 
 # %% #ccf9d458
-def _filter_diff(diff, folder='', skip_files=('_modidx.py',)):
-    "Filter unified diff to only include files under `folder`, skipping `skip_files`"
-    sections = re.split(r'(?=^diff --git )', diff, flags=re.MULTILINE)
-    return ''.join(s for s in sections
-        if s.startswith(f'diff --git a/{folder}')
-        and not any(f'/{f} ' in s.split('\n')[0] for f in skip_files))
-
-def _reduce_ctx(diff):
-    "Keep only diff headers and changed lines"
-    lines = diff.splitlines(True)
-    return ''.join(l for l in lines if l[0:1] in ('+','-','d','i','@') or not l.strip())
+def _filter_diff(diff, folder):
+    "Headers and changes under `folder`, excluding generated `_modidx.py` files"
+    prefix = 'diff --git a/' + (folder.rstrip('/')+'/' if folder else '')
+    keep,res = False,[]
+    for line in diff.splitlines(True):
+        if line.startswith('diff --git '): keep = line.startswith(prefix) and '/_modidx.py ' not in line
+        if keep and (line[0] in '+-di@' or not line.strip()): res.append(line)
+    return ''.join(res)
 
 def _fmt_replies(info):
-    "Format an issue/PR's comments, review comments, and reviews (from `GhApi.read_issue`)"
-    res = ''
-    if info.comments:
-        res += '\n\n## Replies\n' + '\n\n---\n'.join(
-            f"**@{c.user.login}** ({c.created_at[:10]}):\n{c.body}" for c in info.comments)
-    if info.get('review_comments'):
-        res += '\n\n## Review comments\n' + '\n\n---\n'.join(
-            f"**@{c.user.login}** on `{c.path}:{c.line}` ({c.created_at[:10]}):\n{c.body}" for c in info.review_comments)
-    reviews = [r for r in info.get('reviews', []) if r.state != 'PENDING']
-    if reviews:
-        res += '\n\n## Reviews\n' + '\n\n---\n'.join(
-            f"**@{r.user.login}** {r.state} ({(r.submitted_at or '')[:10]}):\n{r.body or ''}" for r in reviews)
-    return res
+    "Format general comments, inline comments and submitted reviews from `GhApi.read_issue`"
+    def section(title, rows):
+        body = '\n\n---\n'.join(rows)
+        return f'\n\n## {title}\n{body}' if body else ''
+    replies = section('Replies', (f"**@{c.user.login}** ({c.created_at[:10]}):\n{c.body}" for c in info.comments))
+    inline = section('Review comments', (f"**@{c.user.login}** on `{c.path}:{c.line}` ({c.created_at[:10]}):\n{c.body}"
+        for c in info.get('review_comments', [])))
+    reviews = section('Reviews', (f"**@{r.user.login}** {r.state} ({(r.submitted_at or '')[:10]}):\n{r.body or ''}"
+        for r in info.get('reviews', []) if r.state!='PENDING'))
+    return replies + inline + reviews
+
+def _pr_target(number, owner, repo):
+    if '/' in str(number): *_,owner,repo,_,number = urlsplit(number).path.rstrip('/').split('/')
+    if not owner or not repo: raise ValueError('Pass `owner` and `repo`, or a full GitHub URL')
+    return GhApi(owner=owner, repo=repo),int(number)
 
 # %% #39dd03b3
 async def read_pr(
@@ -510,13 +505,11 @@ async def read_pr(
     replies:bool=False # Include comments, review comments, and reviews?
 ):
     "Fetch a GitHub PR or issue as one markdown string: title, body, diff (if any), and optionally replies"
-    if '/' in str(pr_number): *_,owner,repo,typ,pr_number = str(pr_number).rstrip('/').split('/')
-    if not owner or not repo: raise ValueError('Pass `owner` and `repo`, or a full GitHub URL')
-    if folder: folder = f"{folder}/"
-    info = await GhApi(owner=owner, repo=repo).read_issue(int(pr_number))
+    api,number = _pr_target(pr_number, owner, repo)
+    info = await api.read_issue(number)
     res = f"# {info.title}\n\n{info.body}"
     if info.get('diff'):
-        diff = _reduce_ctx(_filter_diff(info.diff, folder=folder))
+        diff = _filter_diff(info.diff, folder=folder)
         res += f"\n\n## Diff\n```diff\n{diff}\n```"
     if replies: res += _fmt_replies(info)
     return TruncatedString(res, 8_000)
@@ -529,9 +522,8 @@ async def pr_file_diff(
     repo:str=None, # Repo (not needed if URL passed)
 ) -> str:
     "Get the untruncated patch/diff for a single file in a PR"
-    if '/' in str(pr_number): *_,owner,repo,_,pr_number = str(pr_number).rstrip('/').split('/')
-    if not owner or not repo: raise ValueError('Pass `owner` and `repo`, or a full GitHub URL')
-    files = await GhApi(owner=owner, repo=repo).pulls.list_files(int(pr_number))
+    api,pr_number = _pr_target(pr_number, owner, repo)
+    files = await api.pulls.list_files(pr_number)
     for f in files:
         if f.filename == filename: return f"## {f.filename} (+{f.additions} -{f.deletions})\n\n```diff\n{html.unescape(f.patch)}\n```"
     return f"File `{filename}` not found in PR #{pr_number}"
@@ -620,13 +612,11 @@ def issue_body(tmpl, sections):
     if 'raw' in tmpl: raise ValueError(f'{tmpl.name} is a markdown template: adapt `tmpl.raw` directly')
     if (missing := [s.label for s in tmpl.sections if s.required and s.label not in sections]): raise ValueError(f'missing required sections: {missing}')
     if (unknown := set(sections) - {s.label for s in tmpl.sections}): raise ValueError(f'not in template: {unknown}')
-    res = []
-    for s in tmpl.sections:
-        if s.label not in sections: continue
+    def render(s):
         v = sections[s.label]
         if s.type == 'checkboxes': v = '\n'.join(f"- [{'x' if v is True or o in v else ' '}] {o}" for o in s.options)
-        res.append(f'### {s.label}\n\n{v}')
-    return '\n\n'.join(res)
+        return f'### {s.label}\n\n{v}'
+    return '\n\n'.join(render(s) for s in tmpl.sections if s.label in sections)
 
 # %% #97730eae
 def _dur(r):
@@ -706,21 +696,17 @@ async def failed_step_log(
     An Actions check run's id is its job id. Pass that id from `check_status` or `pr_status`. The returned text's display is truncated at 8,000 characters. Long finished `##[group]` blocks with no error or warning are folded to a line count. GitHub can expire or delete stored logs.
     """
     job = await self.actions.get_job_for_workflow_run(job_id=job_id)
-    zf = zipfile.ZipFile(io.BytesIO(await self.actions.download_workflow_run_logs(run_id=job.run_id)))
-    res = []
-    for s in job.steps:
-        if s.conclusion!='failure': continue
+    def render(s):
         lines = [strip_ansi(l.split(' ', 1)[-1]) for l in _step_lines(zf, job, s)]
         if fold: lines = _fold_groups(lines)
-        res.append(f'# {s.name}\n' + '\n'.join(lines))
-    return TruncatedString('\n\n'.join(res), 8_000)
+        return f'# {s.name}\n' + '\n'.join(lines)
+    with zipfile.ZipFile(io.BytesIO(await self.actions.download_workflow_run_logs(run_id=job.run_id))) as zf:
+        return TruncatedString('\n\n'.join(render(s) for s in job.steps if s.conclusion=='failure'), 8_000)
 
 # %% #751c4e54
 def dep_key(dep):
     "Package key for PEP 508 dependency spec `dep`"
-    dep = dep.split(";", 1)[0].strip()
-    dep = re.split(r"[\s<>=!~]", dep, maxsplit=1)[0]
-    return dep.split("[", 1)[0].casefold()
+    return re.match(r'[\w.-]*', dep.strip())[0].casefold()
 
 # %% #16db589f
 def local_dep_graph(root):
@@ -733,38 +719,34 @@ def local_dep_graph(root):
     return res
 
 # %% #a7c0113f
-def dep_closure(name, graph):
-    "Repo names for `name` and its transitive dependencies within `graph`"
-    seen, todo = set(), [name.casefold()]
-    while todo:
-        if (n := todo.pop()) in seen or n not in graph: continue
-        seen.add(n)
-        todo += graph[n][1]
-    return {graph[n][0] for n in seen}
-
-# %% #03e6a85e
-def _transdeps(pkg, graph):
-    seen, todo = set(), list(graph.get(pkg, ('', []))[1])
+def _closure(graph, roots):
+    seen, todo = set(), list(roots)
     while todo:
         if (n := todo.pop()) in seen or n not in graph: continue
         seen.add(n)
         todo += graph[n][1]
     return seen
 
+def dep_closure(name, graph):
+    "Repo names for `name` and its transitive dependencies within `graph`"
+    return {graph[n][0] for n in _closure(graph, [name.casefold()])}
+
+# %% #03e6a85e
 def _listed(graph, names):
     r2p = {r.casefold(): p for p, (r, _) in graph.items()}
     if names is None: names = sorted(graph[p][0] for p in graph)
     pkgs = {n: r2p.get(k := n.rpartition("/")[2].casefold(), k) for n in names}
-    td = {n: _transdeps(p, graph) & set(pkgs.values()) for n, p in pkgs.items()}
+    listed = set(pkgs.values())
+    td = {n: _closure(graph, graph.get(p, ('', []))[1]) & listed for n,p in pkgs.items()}
     return names, pkgs, td
 
 def dep_order(graph, names=None):
     "Order `names` (repo, package, or `owner/name` specs; default all of `graph`) dependency-first, ties most-depended-on first"
     names, pkgs, td = _listed(graph, names)
-    ndeps = {n: sum(pkgs[n] in d for d in td.values()) for n in names}
+    ndeps = Counter(p for deps in td.values() for p in deps)
     order, done = [], set()
     while len(order) < len(names):
-        ready = sorted((n for n in names if n not in order and td[n] <= done), key=lambda n: -ndeps[n])
+        ready = sorted((n for n in names if pkgs[n] not in done and td[n] <= done), key=lambda n: -ndeps[pkgs[n]])
         if not ready: raise ValueError(f"dependency cycle among {sorted(set(names) - set(order))}")
         order += ready
         done |= {pkgs[n] for n in ready}
@@ -784,24 +766,24 @@ async def dep_graph(self:GhApi, *repos, graph=None):
     "Dependency graph for `repos` and their transitive same-owner deps, fetched from GitHub pyprojects; seed with `graph` to skip fetching known members"
     graph = dict(graph or {})
     seen = {r.casefold() for r, _ in graph.values()}
-    async def _fetch(spec):
-        owner, _, name = spec.rpartition("/")
-        try: res = await self.repos.get_content(repo=name, path="pyproject.toml", **(dict(owner=owner) if owner else {}))
-        except APIError: return spec, None
-        return spec, tomllib.loads(base64.b64decode(res.content).decode()).get("project", {})
-    todo, listed = [r for r in repos if r.rpartition("/")[2].casefold() not in seen], True
-    while todo:
-        todo = list(dict.fromkeys(todo))
-        seen |= {t.rpartition("/")[2].casefold() for t in todo}
-        results = await asyncio.gather(*map(_fetch, todo))
+    async def fetch(owner, name):
+        try: data = await self.get_content('pyproject.toml', owner=owner or UNSET, repo=name)
+        except APIError: return None
+        return tomllib.loads(data.decode()).get('project', {})
+    listed,todo = True,[]
+    for spec in repos:
+        owner,_,name = spec.rpartition('/')
+        todo.append((owner,name))
+    while batch := dict.fromkeys((o,n) for o,n in todo if n.casefold() not in seen):
+        seen.update(n.casefold() for _,n in batch)
+        projects = await asyncio.gather(*(fetch(o,n) for o,n in batch))
         todo = []
-        for spec, proj in results:
-            owner, _, name = spec.rpartition("/")
+        for (owner,name),proj in zip(batch, projects):
             if proj is None:
                 if listed: graph[name.casefold()] = (name, [])
                 continue
-            deps = [dep_key(d) for d in proj.get("dependencies", [])]
-            graph[(proj.get("name") or name).casefold()] = (name, deps)
-            todo += [f"{owner}/{d}" if owner else d for d in deps if d not in graph and d not in seen]
+            deps = [dep_key(d) for d in proj.get('dependencies', [])]
+            graph[(proj.get('name') or name).casefold()] = (name, deps)
+            todo.extend((owner,d) for d in deps if d not in graph)
         listed = False
     return graph

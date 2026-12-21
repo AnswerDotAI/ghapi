@@ -52,8 +52,6 @@ Event = str_enum('Event',  # chkstyle: ignore-node
 def _create_file(path:Path, fname:str, contents):
     if contents and not (path/fname).exists(): (path/fname).write_text(contents)
 
-def _replace(s:str, find, repl, i:int=0, suf:str=''): return s.replace(find, textwrap.indent(repl, ' '*i)+suf)
-
 # %% #26eb64e5
 def create_workflow_files(fname:str, workflow:str, build_script:str, prebuild:bool=False):
     "Create workflow and script files in suitable places in `github` folder"
@@ -74,7 +72,7 @@ def fill_workflow_templates(name:str, event, run, context, script, opersys='ubun
     needs = '    needs: [prebuild]' if prebuild else ''
     repls = (('NAME',name,0), ('EVENT',event,2), ('RUN',run,8), ('CONTEXTS',context,8),
         ('OPERSYS',f'[{opersys}]',0), ('NEEDS',needs,0), ('PREBUILD',pre_tmpl if prebuild else '',2))
-    for find,repl,i in repls: c = _replace(c, f'${find}', str(repl), i)
+    for find,repl,i in repls: c = c.replace(f'${find}', textwrap.indent(str(repl), ' '*i))
     create_workflow_files(name, c, script, prebuild=prebuild)
 
 # %% #bc2f80a5
