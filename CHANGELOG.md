@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 2.1.11
+
+### Breaking Changes
+
+- Simplify creating, updating and deleting repository files ([#249](https://github.com/AnswerDotAI/ghapi/pull/249)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 2.1.10
 
 ### Bug Fixes
