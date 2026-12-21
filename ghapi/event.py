@@ -27,9 +27,9 @@ import json,gzip,asyncio
 
 # %% #a19bf236
 def _list_events(g, username=None, org=None, owner=None, repo=None):
-    if (username or org or owner) and \
-        not (bool(username) ^ bool(org) ^ bool(owner)): raise Exception('Can not pass more than one of username, org, and owner')
-    if (owner and not repo): owner,repo = repo.split('/')
+    if repo and not owner: owner,repo = repo.split('/')
+    if bool(owner) != bool(repo): raise ValueError('Pass both owner and repo')
+    if sum(map(bool, (username,org,owner))) > 1: raise ValueError('Choose a user, an org or a repository')
     if owner: return g.list_public_events_for_repo_network,{'owner':owner,'repo':repo}
     if org: return g.list_public_org_events,{'org':org}
     if username: return g.list_public_events_for_user,{'username':username}
@@ -65,8 +65,7 @@ def _want_evt(o, types, incl_bot):
 
 # %% #e84331e2
 class GhEvent(AttrDict):
-    "Class for events returned from `fetch_events"
-    pass
+    "Class for events returned from `fetch_events`"
 
 for o in Event: exec(f'class {snake2camel(o)}Event(GhEvent):pass')
 
@@ -88,14 +87,15 @@ def _cast_evt(o): return globals()[o.type](o)
 @patch
 @delegates(_list_events)
 async def fetch_events(self:GhApi, n_pages=3, pause=0.4, per_page=30, types=None, incl_bot=False, **kwargs):
-    "Generate an infinite stream of events, optionally filtered to `types, with `pause` seconds between requests"
+    "Generate an infinite stream of events, optionally filtered to `types`, with `pause` seconds between requests"
     seen = set()
-    if types: types=setify(types or None)
+    if types: types = setify(types)
     while True:
         evts = await self.list_events_parallel(n_pages=n_pages, per_page=per_page, **kwargs)
-        new_evts = L(_cast_evt(o) for o in evts if o.id not in seen and _want_evt(o, types, incl_bot))
-        seen.update(new_evts.attrgot('id'))
-        for o in new_evts: yield o
+        for o in evts:
+            if o.id in seen or not _want_evt(o, types, incl_bot): continue
+            seen.add(o.id)
+            yield _cast_evt(o)
         if pause: await asyncio.sleep(pause)
 
 # %% #83cc4ca9
@@ -125,9 +125,6 @@ def full_type(self:GhEvent):
     act = getattr(self.payload, 'action', '')
     return f'{self.type}_{act}' if act else self.type
 
-# %% #b14ba037
-_all_ = ['PageBuildEvent', 'ContentReferenceEvent', 'RepositoryImportEvent', 'CreateEvent', 'WorkflowRunEvent', 'DeleteEvent', 'OrganizationEvent', 'SponsorshipEvent', 'ProjectColumnEvent', 'PushEvent', 'ContextEvent', 'MilestoneEvent', 'ProjectCardEvent', 'ProjectEvent', 'PackageEvent', 'PullRequestEvent', 'RepositoryDispatchEvent', 'TeamAddEvent', 'WorkflowDispatchEvent', 'MemberEvent', 'MetaEvent', 'CodeScanningAlertEvent',     'PublicEvent', 'NeedsEvent', 'CheckRunEvent', 'SecurityAdvisoryEvent', 'PullRequestReviewCommentEvent', 'OrgBlockEvent', 'CommitCommentEvent', 'WatchEvent', 'MarketplacePurchaseEvent', 'StarEvent', 'InstallationRepositoriesEvent', 'CheckSuiteEvent', 'GithubAppAuthorizationEvent', 'TeamEvent', 'StatusEvent', 'RepositoryVulnerabilityAlertEvent', 'PullRequestReviewEvent', 'LabelEvent', 'InstallationEvent', 'ReleaseEvent', 'IssuesEvent', 'RepositoryEvent', 'GollumEvent', 'MembershipEvent', 'DeploymentEvent', 'DeployKeyEvent', 'IssueCommentEvent', 'PingEvent', 'DeploymentStatusEvent', 'ForkEvent', 'ScheduleEvent']
-
 # %% #83be1955
 evt_emojis = dict(  # chkstyle: ignore-node
     PushEvent=                             '⭐',
@@ -155,34 +152,27 @@ evt_emojis = dict(  # chkstyle: ignore-node
 def _ref(pay, pre=''): return f'{pre} "{pay.ref.split("/")[-1]}"' if pay.ref else ''
 def _ref_detl(pay): return pay.ref_type + _ref(pay)
 
-def _action(self):
-    pay = self.payload
-    det = (f'issue #{pay.issue.number} on' if isinstance(self,IssuesEvent) else  # chkstyle: ignore-node
-           f'PR #{pay.number} on' if isinstance(self,PullRequestEvent) else
-           f'member {pay.member.login} in' if isinstance(self,MemberEvent) else
-           f'review comment on PR #{pay.pull_request.number} in' if isinstance(self,PullRequestReviewCommentEvent) else
-           f'comment on issue #{pay.issue.number} in' if isinstance(self,IssueCommentEvent) else
-           f'release {pay.release.tag_name} in' if isinstance(self,ReleaseEvent) else
-           'PR review in' if isinstance(self,PullRequestReviewEvent) else
-           'watching' if isinstance(self,WatchEvent) else '')
-    if det: return f'{pay.action} {det}'
-
 # %% #e4e71098
 @patch(as_prop=True)
 def description(self:GhEvent):
     "Description of event"
-    act,pay,cls,repo = self.actor,self.payload,type(self),self.repo
-    res = _action(self)
-    return res if res else (  # chkstyle: ignore-node
-        f'deleted {_ref_detl(pay)} in' if isinstance(self,DeleteEvent) else
-        f'created {_ref_detl(pay)} in' if isinstance(self,CreateEvent) else
-        f'pushed {len(pay.commits)} commits{_ref(pay," to")} in' if isinstance(self,PushEvent) else
-        f'created commit comment in' if isinstance(self,CommitCommentEvent) else
-        f'{pay.pages[0].action} wiki page in' if isinstance(self,GollumEvent) else
-        f'forked' if isinstance(self,ForkEvent) else
-        f'made public repo ' if isinstance(self,PublicEvent) else
-        remove_suffix(self.type, "Event")
-    )
+    p = self.payload
+    if isinstance(self,IssuesEvent): return f'{p.action} issue #{p.issue.number} on'
+    if isinstance(self,PullRequestEvent): return f'{p.action} PR #{p.number} on'
+    if isinstance(self,MemberEvent): return f'{p.action} member {p.member.login} in'
+    if isinstance(self,PullRequestReviewCommentEvent): return f'{p.action} review comment on PR #{p.pull_request.number} in'
+    if isinstance(self,IssueCommentEvent): return f'{p.action} comment on issue #{p.issue.number} in'
+    if isinstance(self,ReleaseEvent): return f'{p.action} release {p.release.tag_name} in'
+    if isinstance(self,PullRequestReviewEvent): return f'{p.action} PR review in'
+    if isinstance(self,WatchEvent): return f'{p.action} watching'
+    if isinstance(self,DeleteEvent): return f'deleted {_ref_detl(p)} in'
+    if isinstance(self,CreateEvent): return f'created {_ref_detl(p)} in'
+    if isinstance(self,PushEvent): return f'pushed {len(p.commits)} commits{_ref(p," to")} in'
+    if isinstance(self,CommitCommentEvent): return 'created commit comment in'
+    if isinstance(self,GollumEvent): return f'{p.pages[0].action} wiki page in'
+    if isinstance(self,ForkEvent): return 'forked'
+    if isinstance(self,PublicEvent): return 'made public repo '
+    return remove_suffix(self.type, 'Event')
 
 @patch(as_prop=True)
 def emoji(self:GhEvent):

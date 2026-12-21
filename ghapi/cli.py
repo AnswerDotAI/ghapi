@@ -10,33 +10,26 @@ __all__ = ['ghapi', 'ghpath', 'ghraw', 'completion_ghapi']
 # %% #e10a0628
 from fastcore.all import *
 from .core import *
-from fastspec.oapi import OpFunc
 
-import asyncio
+import asyncio, inspect
 
 # %% #44ebb54f
 def _parse_args(a):
     "Extract positional and keyword arguments from `a`=`sys.argv`"
-    pos,kw = [],{}
-    i=1
-    while i<len(a):
-        x = a[i]
-        if x[:2]=='--':
-            k = x[2:]
-            if k in ('help','debug'): y = 1
-            else:
-                i += 1
-                y = a[i]
-            kw[k] = y
-        else: pos.append(a[i])
-        i += 1
-    return a[0],pos,kw
+    args = iter(a)
+    cmd,pos,kw = next(args),[],{}
+    for x in args:
+        if not x.startswith('--'): pos.append(x)
+        else:
+            key = x[2:]
+            try: kw[key] = 1 if key in ('help','debug') else next(args)
+            except StopIteration: raise SystemExit(f'Missing value for {x}') from None
+    return cmd,pos,kw
 
 def _api():
     "Result of `_parse_args` along with `GhApi`"
     cmd,pos,kw = _parse_args(sys.argv)
-    token = kw.pop('token',None) or os.getenv('GITHUB_TOKEN')
-    api = GhApi(token=token, debug=print_summary if kw.pop('debug',None) else None)
+    api = GhApi(token=kw.pop('token',None), debug=print_summary if kw.pop('debug',None) else None)
     return cmd,api,pos,kw
 
 def _call_api(f):
@@ -55,7 +48,7 @@ def _ghapi(arg, api):
 def ghapi():
     "Python backend for the `ghapi` command, which calls an endpoint by operation name"
     res = _call_api(_ghapi)
-    if isinstance(res, OpFunc): print(repr(res))
+    if inspect.ismethod(res): print(f'{res.__name__}{inspect.signature(res)}\n{res.__doc__ or ""}')
     elif res is not None: print(res)
 
 # %% #524623ba
