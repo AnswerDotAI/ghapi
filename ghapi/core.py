@@ -356,36 +356,37 @@ async def get_content(self:GhApi, path):
     return base64.b64decode(res.content)
 
 # %% #9582ee1f
-@patch
-@_with_repo
-async def create_or_update_file(self:GhApi, path, message, committer, author, content=None, sha=None, branch=''):
-    branch = branch or await self.default_branch()
-    if not isinstance(content,bytes): content = content.encode()
-    content = base64.b64encode(content).decode()
-    kwargs = {'sha':sha} if sha else {}
-    return await self.repos.create_or_update_file_contents(path, message, content=content,
-        branch=branch, committer=committer or {}, author=author or {}, **kwargs)
+async def _put_file(api, path, message, content, branch, committer, author, sha=UNSET):
+    if isinstance(content, str): content = content.encode()
+    return await api.repos.create_or_update_file_contents(path=path, message=message, content=base64.b64encode(content).decode(),
+        branch=branch, committer=committer, author=author, sha=sha)
 
 @patch
 @_with_repo
-async def create_file(self:GhApi, path, message, committer, author, content=None, branch=None):
-    return await self.create_or_update_file(path, message, branch=branch, committer=committer, content=content, author=author)
+async def create_file(self:GhApi, path, message, content, *, branch=UNSET, committer=UNSET, author=UNSET):
+    "Commit a new file containing text or bytes."
+    return await _put_file(self, path, message, content, branch, committer, author)
 
 # %% #4e74c337
+async def _file_sha(api, path, branch, sha):
+    if sha is not None: return sha
+    if branch is UNSET: branch = api.repos.get_content.defaults.get('branch')
+    return (await api.repos.get_content(path=path, ref=branch)).sha
+
 @patch
 @_with_repo
-async def delete_file(self:GhApi, path, message, committer, author, sha=None, branch=None):
-    branch = branch or await self.default_branch()
-    if sha is None: sha = (await self.list_files(branch))[path].sha
-    return await self.repos.delete_file(path, message=message, sha=sha, branch=branch, committer=committer, author=author)
+async def delete_file(self:GhApi, path, message, *, sha=None, branch=UNSET, committer=UNSET, author=UNSET):
+    "Delete a file at the given blob SHA or its current version on the selected branch."
+    sha = await _file_sha(self, path, branch, sha)
+    return await self.repos.delete_file(path=path, message=message, sha=sha, branch=branch, committer=committer, author=author)
 
 # %% #93f6b559
 @patch
 @_with_repo
-async def update_contents(self:GhApi, path, message, committer, author, content, sha=None, branch=None):
-    branch = branch or await self.default_branch()
-    if sha is None: sha = (await self.list_files(branch))[path].sha
-    return await self.create_or_update_file(path, message, committer=committer, author=author, content=content, sha=sha, branch=branch)
+async def update_file(self:GhApi, path, message, content, *, sha=None, branch=UNSET, committer=UNSET, author=UNSET):
+    "Replace a file with text or bytes at the given blob SHA or its current version on the selected branch."
+    sha = await _file_sha(self, path, branch, sha)
+    return await _put_file(self, path, message, content, branch, committer, author, sha)
 
 # %% #9ffb3b8f
 def _include(path, include, exclude):
