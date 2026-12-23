@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 2.1.12
+
+### Bug Fixes
+
+- Restore GitHub response decoding and guard file updates against concurrent edits ([#250](https://github.com/AnswerDotAI/ghapi/pull/250)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 2.1.11
 
 ### Breaking Changes
