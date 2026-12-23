@@ -60,9 +60,9 @@ class GhTransport(AsyncTransport):
         self.recv_hdrs = {}
 
     @staticmethod
-    def _decode(resp):
-        "Like `AsyncTransport._decode`, but GitHub media types (e.g. diffs, shas) decode to `str` unless truly binary"
-        res = AsyncTransport._decode(resp)
+    def decode(resp):
+        "Like `AsyncTransport.decode`, but GitHub media types (e.g. diffs, shas) decode to `str` unless truly binary"
+        res = AsyncTransport.decode(resp)
         ct = resp.headers.get('content-type') or ''
         if isinstance(res, bytes) and not any(t in ct for t in _binary_cts): res = res.decode()
         return res
@@ -78,7 +78,7 @@ class GhTransport(AsyncTransport):
             if self.limit_cb is not None and newlim != self.limit_rem: self.limit_cb(int(newlim), int(resp.headers['X-RateLimit-Limit']))
             self.limit_rem = newlim
         if raw: return resp
-        res = self._decode(resp)
+        res = self.decode(resp)
         return dict2obj(res) if isinstance(res, (dict,list)) else res
 
     async def request(self, method, url, *, raw=False, **kwargs):
@@ -356,16 +356,13 @@ async def get_content(self:GhApi, path):
     return base64.b64decode(res.content)
 
 # %% #9582ee1f
-async def _put_file(api, path, message, content, branch, committer, author, sha=UNSET):
-    if isinstance(content, str): content = content.encode()
-    return await api.repos.create_or_update_file_contents(path=path, message=message, content=base64.b64encode(content).decode(),
-        branch=branch, committer=committer, author=author, sha=sha)
-
 @patch
 @_with_repo
-async def create_file(self:GhApi, path, message, content, *, branch=UNSET, committer=UNSET, author=UNSET):
-    "Commit a new file containing text or bytes."
-    return await _put_file(self, path, message, content, branch, committer, author)
+async def put_file(self:GhApi, path, message, content, *, sha=UNSET, branch=UNSET, committer=UNSET, author=UNSET):
+    "Commit text or bytes. Omit `sha` to create a file or pass the blob SHA of the version to replace."
+    if isinstance(content, str): content = content.encode()
+    return await self.repos.create_or_update_file_contents(path=path, message=message, content=base64.b64encode(content).decode(),
+        branch=branch, committer=committer, author=author, sha=sha)
 
 # %% #4e74c337
 async def _file_sha(api, path, branch, sha):
@@ -379,14 +376,6 @@ async def delete_file(self:GhApi, path, message, *, sha=None, branch=UNSET, comm
     "Delete a file at the given blob SHA or its current version on the selected branch."
     sha = await _file_sha(self, path, branch, sha)
     return await self.repos.delete_file(path=path, message=message, sha=sha, branch=branch, committer=committer, author=author)
-
-# %% #93f6b559
-@patch
-@_with_repo
-async def update_file(self:GhApi, path, message, content, *, sha=None, branch=UNSET, committer=UNSET, author=UNSET):
-    "Replace a file with text or bytes at the given blob SHA or its current version on the selected branch."
-    sha = await _file_sha(self, path, branch, sha)
-    return await _put_file(self, path, message, content, branch, committer, author, sha)
 
 # %% #9ffb3b8f
 def _include(path, include, exclude):
