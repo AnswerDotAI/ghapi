@@ -11,7 +11,7 @@ __all__ = ['paged', 'parse_link_hdr', 'pages', 'sync_paged', 'sync_pages', 'Noti
 from fastcore.all import *
 from .core import *
 from .core import _age
-from fasttransport.errors import APIError
+from httpx2 import HTTPStatusError
 
 import re, asyncio
 from datetime import datetime, timedelta, timezone
@@ -112,15 +112,15 @@ async def gh_notifs(days=5, reasons=('mention', 'review_requested', 'author', 'a
     "Notifications from the past `days` (all available if None) as `NotifRows`, marked `[closed]`/`[merged]` when the subject is no longer open; `reasons=None` includes every reason"
     api = GhApi()
     since = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat() if days else None
-    notifs = L([o async for o in paged(api.activity.list_notifications_for_authenticated_user, all=include_read, since=since, per_page=per_page)]).concat()
-    if reasons: notifs = notifs.filter(lambda n: n.reason in reasons)
-    async def _get(u):
-        if not u: return None
-        try: return await api(u, 'GET')
-        except APIError: return None   # deleted or inaccessible subjects lose their mark, not the whole listing
-    subs = await asyncio.gather(*(_get(n.subject.url) for n in notifs))
-    for n, s in zip(notifs, subs): n['mark'] = _notif_mark(s)
-    return NotifRows(NotifRow(o) for o in notifs)
+    pages = paged(api.activity.list_notifications_for_authenticated_user, all=include_read, since=since, per_page=per_page)
+    notifs = [n async for page in pages for n in page if not reasons or n.reason in reasons]
+    async def row(n):
+        sub = None
+        if url := n.subject.url:
+            try: sub = await api(url)
+            except HTTPStatusError: pass  # Deleted or inaccessible subjects lose their mark, not the whole listing
+        return NotifRow(n, mark=_notif_mark(sub))
+    return NotifRows(await asyncio.gather(*map(row, notifs)))
 
 # %% #abc91f9e
 @patch
