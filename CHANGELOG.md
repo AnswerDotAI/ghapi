@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 2.1.13
+
+### Bug Fixes
+
+- Keep notifications visible when their subjects are inaccessible ([#251](https://github.com/AnswerDotAI/ghapi/pull/251)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 2.1.12
 
 ### Bug Fixes
