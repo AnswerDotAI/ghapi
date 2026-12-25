@@ -10,7 +10,7 @@ __all__ = ['paged', 'parse_link_hdr', 'pages', 'sync_paged', 'sync_pages', 'Noti
 # %% #6a0bf465
 from fastcore.all import *
 from .core import *
-from .core import _age
+from .core import _age, _closed_state
 from httpx2 import HTTPStatusError
 
 import re, asyncio
@@ -101,13 +101,6 @@ class NotifRows(GhRows):
     "Notification rows; displays 'no notifications' when empty"
     def __repr__(self): return super().__repr__() or 'no notifications'
 
-def _notif_mark(sub):
-    "`[merged] `/`[closed] ` marker for a fetched subject; empty for open or unfetchable subjects"
-    if not sub: return ''
-    if sub.get('merged_at'): return '[merged] '
-    if sub.get('state') == 'closed': return '[closed] '
-    return ''
-
 async def gh_notifs(days=5, reasons=('mention', 'review_requested', 'author', 'assign'), include_read=False, per_page=100):
     "Notifications from the past `days` (all available if None) as `NotifRows`, marked `[closed]`/`[merged]` when the subject is no longer open; `reasons=None` includes every reason"
     api = GhApi()
@@ -119,7 +112,8 @@ async def gh_notifs(days=5, reasons=('mention', 'review_requested', 'author', 'a
         if url := n.subject.url:
             try: sub = await api(url)
             except HTTPStatusError: pass  # Deleted or inaccessible subjects lose their mark, not the whole listing
-        return NotifRow(n, mark=_notif_mark(sub))
+        state = sub and _closed_state(sub)
+        return NotifRow(n, mark=f'[{state}] ' if state else '')
     return NotifRows(await asyncio.gather(*map(row, notifs)))
 
 # %% #abc91f9e

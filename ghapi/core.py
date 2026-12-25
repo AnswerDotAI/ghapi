@@ -528,11 +528,13 @@ def _age(s):
         if secs >= n: return f'{int(secs//n)}{u}'
     return f'{int(secs//60)}m'
 
+def _closed_state(row):
+    if row.get('merged_at'): return 'merged'
+    if row.get('state')=='closed': return 'closed'
+
 def _pr_mark(r):
-    if r.get('merged_at'): return 'merged '
-    if r.state == 'closed': return 'closed '
-    if r.get('draft'): return 'draft '
-    return ''
+    if state := _closed_state(r): return f'{state} '
+    return 'draft ' if r.get('draft') else ''
 
 class PullRow(AttrDict):
     "One pull request as an actionable line"
