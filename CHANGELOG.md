@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 2.1.14
+
+### Bug Fixes
+
+- Preserve row formatting in IPython and repository defaults in issue templates ([#252](https://github.com/AnswerDotAI/ghapi/pull/252)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 2.1.13
 
 ### Bug Fixes
