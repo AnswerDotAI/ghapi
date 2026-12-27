@@ -194,7 +194,6 @@ def gh2date(dtstr:str)->datetime:
 class GhRows(L):
     "Result rows whose bare display is one actionable line each"
     def __repr__(self): return '\n'.join(map(repr, self))
-    def _repr_pretty_(self, p, cycle): p.text('...' if cycle else repr(self))
 
 # %% #16068542
 img_md_pat = re.compile(r'!\[(?P<alt>.*?)\]\((?P<url>[^\s]+)\)')
