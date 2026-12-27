@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 2.1.15
+
+### Bug Fixes
+
+- Run the prebuild script generated for each GitHub workflow ([#253](https://github.com/AnswerDotAI/ghapi/pull/253)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 2.1.14
 
 ### Bug Fixes
