@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 2.1.16
+
+### New Features
+
+- Look up branch tips and pull requests across repositories in one batch ([#254](https://github.com/AnswerDotAI/ghapi/pull/254)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 2.1.15
 
 ### Bug Fixes
