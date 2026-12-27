@@ -24,6 +24,7 @@ Docs: https://ghapi.fast.ai/graphql.md"""
 __all__ = ['GQL_URL', 'GhGql', 'GqlError']
 
 # %% #f18b651e
+import json
 from fastcore.utils import *
 from fastspec.gql import GqlSpec, GqlClient, GqlError
 
@@ -47,3 +48,18 @@ class GhGql(GqlClient):
         "Repository fragment for an `'owner/name'` spec"
         o, n = spec.split('/')
         return self.repository(owner=o, name=n)
+
+    async def branch_status(self, branches):
+        """Return the head `oid`, `default` branch name and last open or merged `pr` for each branch in order.
+
+        Pass `('owner/repo', branch)` pairs. Add a third item `False` to skip the PR lookup. A deleted branch can have a PR but no head commit (`oid=None`).
+        """
+        def query(spec, branch, check_pr=True):
+            ref = json.dumps(f'refs/heads/{branch}')
+            fields = f'defaultBranchRef {{ name }} ref(qualifiedName: {ref}) {{ target {{ oid }} }}'
+            if check_pr:
+                fields += f' pullRequests(headRefName: {json.dumps(branch)}, states: [OPEN, MERGED], last: 1) {{ nodes {{ number state baseRefName }} }}'
+            return self.repo(spec)(fields)
+        rows = await self.batch(query(*branch) for branch in branches)
+        return [AttrDict(oid=nested_idx(r, 'ref', 'target', 'oid'), default=nested_idx(r, 'defaultBranchRef', 'name'),
+                         pr=nested_idx(r, 'pullRequests', 'nodes', 0)) for r in rows]
