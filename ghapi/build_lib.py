@@ -12,7 +12,7 @@ from fastcore.all import *
 from fastspec.spec import SpecParser
 from fastspec.gql import GqlSpec, INTROSPECT
 
-import json, httpx
+import httpx
 
 # %% #c215ed8d
 GH_OPENAPI_URL = 'https://github.com/github/rest-api-description/raw/main/descriptions/api.github.com/api.github.com.json?raw=true' 
@@ -20,7 +20,7 @@ GH_OPENAPI_URL = 'https://github.com/github/rest-api-description/raw/main/descri
 # %% #cf7204d9
 def build_spec(nm='ghapi/gh_spec.py', url=GH_OPENAPI_URL):
     "Regenerate the compact spec module `gh_spec.py` from GitHub's OpenAPI description."
-    SpecParser.from_openapi(dict2obj(json.loads(urlread(url)))).save(nm)
+    SpecParser.from_openapi(urljson(url)).save(nm)
 
 # %% #9aef0afb
 def build_gql_spec(nm='ghapi/gql_spec.py', url='https://api.github.com/graphql'):

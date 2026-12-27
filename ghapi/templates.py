@@ -22,7 +22,7 @@ $NEEDS
 $CONTEXTS
       run: |
 $RUN
-        python .github/scripts/build-$NAME.py
+        python .github/scripts/$BUILD_FILE
 """
 
 pre_tmpl = """prebuild:
@@ -39,7 +39,7 @@ pre_tmpl = """prebuild:
       CONTEXT_GITHUB: ${{ toJson(github) }}
     run: |
       pip install -Uq ghapi
-      python .github/scripts/prebuild.py
+      python .github/scripts/$PRE_FILE
 """
 
 context_example = """{

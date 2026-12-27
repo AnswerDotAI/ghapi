@@ -53,6 +53,7 @@ def _create_file(path:Path, fname:str, contents):
     if contents and not (path/fname).exists(): (path/fname).write_text(contents)
 
 # %% #26eb64e5
+def _script_names(name): return f'build-{name}.py', f'prebuild-{name}.py'
 def create_workflow_files(fname:str, workflow:str, build_script:str, prebuild:bool=False):
     "Create workflow and script files in suitable places in `github` folder"
     if not os.path.exists('.git'): return print('This does not appear to be the root of a git repo')
@@ -61,8 +62,9 @@ def create_workflow_files(fname:str, workflow:str, build_script:str, prebuild:bo
     wf_path .mkdir(parents=True, exist_ok=True)
     scr_path.mkdir(parents=True, exist_ok=True)
     _create_file(wf_path, f'{fname}.yml', workflow)
-    _create_file(scr_path, f'build-{fname}.py', build_script)
-    if prebuild: _create_file(scr_path, f'prebuild-{fname}.py', build_script)
+    build,pre = _script_names(fname)
+    _create_file(scr_path, build, build_script)
+    if prebuild: _create_file(scr_path, pre, build_script)
 
 # %% #3cf450a0
 def fill_workflow_templates(name:str, event, run, context, script, opersys='ubuntu', prebuild=False):
@@ -70,8 +72,10 @@ def fill_workflow_templates(name:str, event, run, context, script, opersys='ubun
     c = wf_tmpl
     if event=='workflow_dispatch:': event=''
     needs = '    needs: [prebuild]' if prebuild else ''
+    build,pre = _script_names(name)
     repls = (('NAME',name,0), ('EVENT',event,2), ('RUN',run,8), ('CONTEXTS',context,8),
-        ('OPERSYS',f'[{opersys}]',0), ('NEEDS',needs,0), ('PREBUILD',pre_tmpl if prebuild else '',2))
+        ('OPERSYS',f'[{opersys}]',0), ('NEEDS',needs,0), ('PREBUILD',pre_tmpl if prebuild else '',2),
+        ('BUILD_FILE',build,0), ('PRE_FILE',pre,0))
     for find,repl,i in repls: c = c.replace(f'${find}', textwrap.indent(str(repl), ' '*i))
     create_workflow_files(name, c, script, prebuild=prebuild)
 
@@ -87,7 +91,7 @@ def_pipinst = 'pip install -Uq ghapi'
 # %% #39c5d429
 def create_workflow(name:str, event:Event, contexts:list=None, opersys='ubuntu', prebuild=False):
     "Function to create a simple Ubuntu workflow that calls a Python `ghapi` script"
-    script = "from fastcore.all import *\nfrom ghapi import *"
+    script = "from fastcore.all import *\nfrom ghapi.all import *"
     fill_workflow_templates(name, f'{event}:', def_pipinst, env_contexts(contexts),  # chkstyle: ignore-node
                             script=script, opersys=opersys, prebuild=prebuild)
 
