@@ -26,18 +26,15 @@ def _parse_args(a):
             except StopIteration: raise SystemExit(f'Missing value for {x}') from None
     return cmd,pos,kw
 
-def _api():
-    "Result of `_parse_args` along with `GhApi`"
+def _call_api(resolve):
     cmd,pos,kw = _parse_args(sys.argv)
-    api = GhApi(token=kw.pop('token',None), debug=print_summary if kw.pop('debug',None) else None)
-    return cmd,api,pos,kw
-
-def _call_api(f):
-    "Call `f`, passing in args parsed from `sys.argv`"
-    cmd,api,pos,kw = _api()
     if not pos: return print(f"Usage: `{cmd}` operation <params>")
-    call = f(pos, api)
-    return call if kw.get('help', None) else asyncio.run(call(*pos, **kw))
+    api = GhApi(token=kw.pop('token',None), debug=print_summary if kw.pop('debug',None) else None)
+    call = resolve(pos, api)
+    if kw.get('help'):
+        if inspect.ismethod(call): print(f'{call.__name__}{inspect.signature(call)}\n{call.__doc__ or ""}')
+        else: print(call)
+    elif (res := asyncio.run(call(*pos, **kw))) is not None: print(res)
 
 # %% #55f9002f
 def _ghapi(arg, api):
@@ -47,9 +44,7 @@ def _ghapi(arg, api):
 # %% #7557c309
 def ghapi():
     "Python backend for the `ghapi` command, which calls an endpoint by operation name"
-    res = _call_api(_ghapi)
-    if inspect.ismethod(res): print(f'{res.__name__}{inspect.signature(res)}\n{res.__doc__ or ""}')
-    elif res is not None: print(res)
+    _call_api(_ghapi)
 
 # %% #524623ba
 def _ghpath(arg, api): return api[arg.pop(0),arg.pop(0)]
@@ -57,14 +52,12 @@ def _ghpath(arg, api): return api[arg.pop(0),arg.pop(0)]
 # %% #723624b0
 def ghpath():
     "Python backend for the `ghpath` command, which calls an endpoint by path"
-    print(_call_api(_ghpath) or '')
+    _call_api(_ghpath)
 
 # %% #93dbad3e
 def ghraw():
     "Python backend for the `ghraw` command, which calls a fully-specified endpoint"
-    cmd,api,pos,kw = _api()
-    if not pos: return print(f"Usage: `{cmd}` operation <params>")
-    print(asyncio.run(api(*pos, **kw)))
+    _call_api(lambda _,api: api.__call__)
 
 # %% #21033494
 _TAB_COMPLETION="""
