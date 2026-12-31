@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 2.1.17
+
+### Bug Fixes
+
+- Find PR files across pages and preserve GitHub's patch text ([#255](https://github.com/AnswerDotAI/ghapi/pull/255)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 2.1.16
 
 ### New Features
