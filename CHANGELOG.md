@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 2.1.18
+
+### New Features
+
+- Retire `GhSyncTransport` and sequential `paged()`, adopt `op.pages()` via `Link` headers ([#256](https://github.com/AnswerDotAI/ghapi/pull/256)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 2.1.17
 
 ### Bug Fixes
