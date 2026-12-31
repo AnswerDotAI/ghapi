@@ -39,7 +39,7 @@
 - sandbox: git restricted; GitHub REST GET, HEAD only; GraphQL: no mutations, subscriptions
 """
 
-from ghapi.all import GhApi, paged, pages, read_pr, pr_file_diff, gh_notifs, call_gh, issue_body
+from ghapi.all import GhApi, pages, read_pr, pr_file_diff, gh_notifs, call_gh, issue_body
 from ghapi.graphql import GhGql
 from fastgit import Git
 from pyskills import AllowPolicy, allow
@@ -73,8 +73,8 @@ class GqlPolicy(AllowPolicy):
         if 'mutation' in q.lower() or 'subscription' in q.lower():
             raise PermissionError('Only GraphQL queries are allowed; mutations and subscriptions are blocked')
 
-allow({Git: [('__call__', GitPolicy())], OpFunc: [('__call__', ReadOnlyGhPolicy())], GhGql: [('__call__', GqlPolicy())],
-       GhApi: ['read_issue', 'check_status', 'pr_status', 'failed_step_log', 'issue_template']},
-      paged, pages, read_pr, pr_file_diff, gh_notifs, issue_body)
+allow({Git: [('__call__', GitPolicy())], OpFunc: [(m, ReadOnlyGhPolicy()) for m in ('__call__', 'pages', '_request_page')],
+    GhGql: [('__call__', GqlPolicy())], GhApi: ['read_issue', 'check_status', 'pr_status', 'failed_step_log', 'issue_template']},
+    pages, read_pr, pr_file_diff, gh_notifs, issue_body)
 
-__all__ = ['Git', 'GhApi', 'GhGql', 'call_gh', 'paged', 'pages', 'read_pr', 'pr_file_diff', 'gh_notifs', 'issue_body']
+__all__ = ['Git', 'GhApi', 'GhGql', 'call_gh', 'pages', 'read_pr', 'pr_file_diff', 'gh_notifs', 'issue_body']
