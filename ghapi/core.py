@@ -25,7 +25,7 @@ import mimetypes,base64
 from collections import Counter
 from urllib.parse import quote, urlsplit
 from datetime import datetime, timezone
-import os, shutil, tempfile, subprocess, fnmatch, html, io, zipfile
+import os, shutil, tempfile, subprocess, fnmatch, io, zipfile
 import asyncio
 
 import tomllib
@@ -56,7 +56,7 @@ class GhTransport(AsyncTransport):
     "Async transport converting JSON responses to `AttrDict`s and tracking rate-limit and response headers."
     def __init__(self, debug=None, limit_cb=None, **kwargs):
         super().__init__(**kwargs)
-        self.debug,self.limit_cb,self.limit_rem = debug,limit_cb,5000
+        self.debug,self.limit_cb,self.limit_rem = debug,limit_cb,None
         self.recv_hdrs = {}
 
     @staticmethod
@@ -74,8 +74,8 @@ class GhTransport(AsyncTransport):
     def _post(self, resp, raw):
         self.recv_hdrs = resp.headers
         if 'X-RateLimit-Remaining' in resp.headers:
-            newlim = resp.headers['X-RateLimit-Remaining']
-            if self.limit_cb is not None and newlim != self.limit_rem: self.limit_cb(int(newlim), int(resp.headers['X-RateLimit-Limit']))
+            newlim = int(resp.headers['X-RateLimit-Remaining'])
+            if self.limit_cb is not None and newlim != self.limit_rem: self.limit_cb(newlim, int(resp.headers['X-RateLimit-Limit']))
             self.limit_rem = newlim
         if raw: return resp
         res = self.decode(resp)
@@ -437,6 +437,16 @@ class _IssueInfo(AttrDict):
         return '\n\n'.join(res)
     __repr__ = _repr_markdown_
 
+async def _issue_diff(api, number):
+    issue = await api.issues.get(number)
+    info = AttrDict(title=issue.title, body=issue.body or '', is_pr='pull_request' in issue)
+    headers = {'Accept': 'application/vnd.github.v3.diff'}
+    if info.is_pr: info.diff = await api.pulls.get(number, headers_=headers)
+    else:
+        events = await api.issues.list_events(number)
+        if sha := first(e.commit_id for e in events if e.commit_id): info.diff = await api.repos.get_commit(sha, headers_=headers)
+    return info
+
 @patch
 @_with_repo
 async def read_issue(self:GhApi, issue_number:int):
@@ -444,20 +454,12 @@ async def read_issue(self:GhApi, issue_number:int):
 
     Fields include `title`, `body`, `is_pr`, and general `comments`. PRs also have the full `diff`, inline `review_comments`, and `reviews`. Display the result bare for the summary; inspect those fields for detail. General PR comments use the Issues API, not the Pulls review API.
     """
-    try: pr = await self.pulls.get(issue_number)
-    except APIError: pr = None
-    iss = await self.issues.get(issue_number)
-    res = dict(title=iss.title, body=iss.body or '', is_pr=pr is not None,
-        comments=await self.issues.list_comments(issue_number))
-    if pr is not None:
-        res['diff'] = await self.pulls.get(issue_number, headers_={'Accept': 'application/vnd.github.v3.diff'})
-        res['review_comments'] = await self.pulls.list_review_comments(issue_number)
-        res['reviews'] = await self.pulls.list_reviews(issue_number)
-    else:
-        evts = await self.issues.list_events(issue_number)
-        sha = first(e.commit_id for e in evts if e.commit_id)
-        if sha: res['diff'] = await self.repos.get_commit(sha, headers_={'Accept': 'application/vnd.github.v3.diff'})
-    return _IssueInfo(dict2obj(res))
+    info = await _issue_diff(self, issue_number)
+    info.comments = await self.issues.list_comments(issue_number)
+    if info.is_pr:
+        info.review_comments = await self.pulls.list_review_comments(issue_number)
+        info.reviews = await self.pulls.list_reviews(issue_number)
+    return _IssueInfo(info)
 
 # %% #ccf9d458
 def _filter_diff(diff, folder):
@@ -496,7 +498,7 @@ async def read_pr(
 ):
     "Fetch a GitHub PR or issue as one markdown string: title, body, diff (if any), and optionally replies"
     api,number = _pr_target(pr_number, owner, repo)
-    info = await api.read_issue(number)
+    info = await api.read_issue(number) if replies else await _issue_diff(api, number)
     res = f"# {info.title}\n\n{info.body}"
     if info.get('diff'):
         diff = _filter_diff(info.diff, folder=folder)
@@ -511,11 +513,12 @@ async def pr_file_diff(
     owner:str=None, # Owner (not needed if URL passed)
     repo:str=None, # Repo (not needed if URL passed)
 ) -> str:
-    "Get the untruncated patch/diff for a single file in a PR"
+    "Find a file across the pages of a PR and return GitHub's patch with addition and deletion counts."
+    from ghapi.page import paged
     api,pr_number = _pr_target(pr_number, owner, repo)
-    files = await api.pulls.list_files(pr_number)
-    for f in files:
-        if f.filename == filename: return f"## {f.filename} (+{f.additions} -{f.deletions})\n\n```diff\n{html.unescape(f.patch)}\n```"
+    async for files in paged(api.pulls.list_files, pr_number):
+        for f in files:
+            if f.filename == filename: return f"## {f.filename} (+{f.additions} -{f.deletions})\n\n```diff\n{f.patch}\n```"
     return f"File `{filename}` not found in PR #{pr_number}"
 
 # %% #2c94c2c8

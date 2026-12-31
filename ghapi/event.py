@@ -58,10 +58,6 @@ async def list_events_parallel(self:GhApi, per_page=30, n_pages=8, **kwargs):
 
 # %% #129d3fa2
 _bot_re = re.compile('b[o0]t')
-def _want_evt(o, types, incl_bot):
-    if not incl_bot and _bot_re.search(nested_attr(o, 'actor.login') or ''): return False
-    if types and o.type not in types: return False
-    return True
 
 # %% #e84331e2
 class GhEvent(AttrDict):
@@ -93,7 +89,9 @@ async def fetch_events(self:GhApi, n_pages=3, pause=0.4, per_page=30, types=None
     while True:
         evts = await self.list_events_parallel(n_pages=n_pages, per_page=per_page, **kwargs)
         for o in evts:
-            if o.id in seen or not _want_evt(o, types, incl_bot): continue
+            if o.id in seen: continue
+            if types and o.type not in types: continue
+            if not incl_bot and _bot_re.search(nested_attr(o, 'actor.login') or ''): continue
             seen.add(o.id)
             yield _cast_evt(o)
         if pause: await asyncio.sleep(pause)
